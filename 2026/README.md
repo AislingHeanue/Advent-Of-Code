@@ -6,6 +6,7 @@
 ```sh
 gleam add aoc@1
 ```
+
 ```gleam
 import aoc
 

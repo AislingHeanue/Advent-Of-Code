@@ -9,13 +9,7 @@ pub fn solve(input: String, part: Int) {
     |> string.split("\n")
     |> list.map(string.to_graphemes)
 
-  let max_x = list.length(grid)
-  let max_y =
-    list.length(
-      grid
-      |> list.first
-      |> result.unwrap([]),
-    )
+  let max_y = list.length(grid)
 
   let grid_dict =
     grid
@@ -24,45 +18,28 @@ pub fn solve(input: String, part: Int) {
     })
     |> list.flatten
     |> dict.from_list
+    |> dict.filter(fn(_a, b) { b })
 
-  dict.fold(grid_dict, 0, fn(acc, key, value) {
-    case value {
-      True ->
-        acc + find_squares(grid_dict, key.0, key.1, max_x, max_y, 1, 0, part)
-      _ -> acc
-    }
-  })
-}
+  let trees = dict.keys(grid_dict)
 
-pub fn find_squares(
-  grid_dict: dict.Dict(#(Int, Int), Bool),
-  x: Int,
-  y: Int,
-  max_x: Int,
-  max_y: Int,
-  n_1: Int,
-  n_2: Int,
-  part: Int,
-) {
-  case x + n_1 < max_x && y + n_1 + n_2 < max_y && x - n_2 >= 0, part {
-    // part 1 so increment n_1 only. If we're in the inner loop of part 2 that's chill too.
-    True, 1 -> {
+  list.fold(trees, 0, fn(acc, point) {
+    acc
+    + list.fold(trees, 0, fn(acc_2, tree) {
+      let n_1 = tree.0 - point.0
+      let n_2 = tree.1 - point.1
       case
-        get_point(grid_dict, x + n_1, y + n_2)
-        && get_point(grid_dict, x + n_1 - n_2, y + n_2 + n_1)
-        && get_point(grid_dict, x - n_2, y + n_1)
+        n_1 > 0
+        && { n_2 == 0 || { part == 2 && n_2 >= 0 } }
+        && point.1 + n_1 + n_2 < max_y
+        && point.0 - n_2 >= 0
+        && get_point(grid_dict, point.0 + n_1 - n_2, point.1 + n_2 + n_1)
+        && get_point(grid_dict, point.0 - n_2, point.1 + n_1)
       {
-        True -> 1
-        _ -> 0
+        True -> acc_2 + 1
+        _ -> acc_2
       }
-      + find_squares(grid_dict, x, y, max_x, max_y, n_1 + 1, n_2, 1)
-    }
-    // part 2 so increment n_2
-    True, _ ->
-      find_squares(grid_dict, x, y, max_x, max_y, 1, n_2, 1)
-      + find_squares(grid_dict, x, y, max_x, max_y, 1, n_2 + 1, part)
-    _, _ -> 0
-  }
+    })
+  })
 }
 
 pub fn get_point(grid_dict: dict.Dict(#(Int, Int), Bool), x: Int, y: Int) {
