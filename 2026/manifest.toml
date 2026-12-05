@@ -41,5 +41,6 @@ packages = [
 [requirements]
 datastream = { version = ">= 0.23.0 and < 1.0.0" }
 gladvent = { version = ">= 2.4.0 and < 3.0.0" }
+gleam_regexp = { version = ">= 1.1.1 and < 2.0.0" }
 gleam_stdlib = { version = ">= 1.0.0 and < 2.0.0" }
 gleeunit = { version = ">= 1.0.0 and < 2.0.0" }

@@ -16,6 +16,7 @@ version = "1.0.0"
 gleam_stdlib = ">= 1.0.0 and < 2.0.0"
 gladvent = ">= 2.4.0 and < 3.0.0"
 datastream = ">= 0.23.0 and < 1.0.0"
+gleam_regexp = ">= 1.1.1 and < 2.0.0"
 
 [dev_dependencies]
 gleeunit = ">= 1.0.0 and < 2.0.0"
