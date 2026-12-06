@@ -71,138 +71,109 @@ pub fn get_graph(input: String) {
     |> result.unwrap(0)
 
   let blanket =
-    loop(start, #(0, 0), True, False, set.new(), dict.new(), full_edge_dict).1
+    loop([#(start, #(0, 0))], [], set.new(), dict.new(), full_edge_dict).1
 
   #(blanket, size)
 }
 
 pub fn loop(
-  node: Int,
-  position: #(Int, Int),
-  queue: List(#(Int, #(Int, Int))),
-  on_final_row: Bool,
+  go_right_queue: List(#(Int, #(Int, Int))),
+  go_down_queue: List(#(Int, #(Int, Int))),
   checked: set.Set(Int),
   graph: dict.Dict(#(Int, Int), Int),
   edges: dict.Dict(Int, List(Int)),
 ) -> #(set.Set(Int), dict.Dict(#(Int, Int), Int)) {
   // baseline: update the checked list and the graph
-  let checked_2 = set.insert(checked, node)
-  let graph_2 = dict.insert(graph, position, node)
+  case list.first(go_right_queue) {
+    // phase 1: scan to the right as much as possible, and add them to the go_down_queue
+    Ok(node) -> {
+      let checked_2 = set.insert(checked, node.0)
+      let graph_2 = dict.insert(graph, node.1, node.0)
 
-  let next_nodes = unchecked_neighbours(node, checked_2, edges)
-  let context = case list.length(next_nodes) {
-    // we are on an edge, we need to turn around
-    1 if !on_final_row -> {
-      let assert Ok(temp_next) = list.first(next_nodes)
-      let temp_next_nodes = unchecked_neighbours(temp_next, checked_2, edges)
-      let position_2 = #(position.0, position.1 + 1)
-      let checked_3 = set.insert(checked_2, temp_next)
-      let graph_3 = dict.insert(graph_2, position_2, temp_next)
-
-      let new_guy_is_corner =
+      let assert Ok(to_the_right) =
         edges
-        |> dict.get(temp_next)
+        |> dict.get(node.0)
+        |> result.unwrap([])
+        |> list.filter(fn(next) {
+          !set.contains(checked_2, next)
+          && edges
+          |> dict.get(next)
+          |> result.unwrap([])
+          |> list.length
+          < 4
+        })
+        |> list.first
+
+      // if we've made it to a corner, end phase 1
+      let neighbour_is_corner =
+        edges
+        |> dict.get(to_the_right)
         |> result.unwrap([])
         |> list.length
         == 2
-
-      #(
-        // while turning, prioritise the node with TWO CHECKED NEIGHBOURS
-        list.find(temp_next_nodes, fn(next) {
-          edges
-          |> dict.get(next)
-          |> result.unwrap([])
-          |> list.length
-          |> fn(a) {
-            a - list.length(unchecked_neighbours(next, checked_3, edges)) == 2
-          }
-        }),
-        position_2,
-        !going_right,
-        on_final_row || new_guy_is_corner,
-        checked_3,
-        graph_3,
-      )
-    }
-    _ -> {
-      let candidate_with_2_checked_neighbours =
-        list.find(next_nodes, fn(next) {
-          edges
-          |> dict.get(next)
-          |> result.unwrap([])
-          |> list.length
-          |> fn(a) {
-            a - list.length(unchecked_neighbours(next, checked_2, edges)) == 2
-          }
-        })
-      case candidate_with_2_checked_neighbours {
-        Ok(_) -> {
-          #(
-            candidate_with_2_checked_neighbours,
-            position,
-            going_right,
-            on_final_row,
-            checked_2,
-            graph_2,
-          )
-        }
-        Error(_) -> {
-          // for top row only, I suppose
-          #(
-            list.find(next_nodes, fn(next) {
-              list.length(unchecked_neighbours(next, checked_2, edges)) < 3
-            }),
-            position,
-            going_right,
-            on_final_row,
-            checked_2,
-            graph_2,
-          )
-        }
-      }
-    }
-  }
-  case context.0 {
-    Ok(next_node) -> {
-      case context.2 {
-        True ->
-          loop(
-            next_node,
-            #(context.1.0 + 1, context.1.1),
-            context.2,
-            context.3,
-            context.4,
-            context.5,
-            edges,
-          )
+      case neighbour_is_corner {
         False ->
           loop(
-            next_node,
-            #(context.1.0 - 1, context.1.1),
-            context.2,
-            context.3,
-            context.4,
-            context.5,
+            [#(to_the_right, #(node.1.0 + 1, node.1.1))],
+            list.append(go_down_queue, [node]),
+            checked_2,
+            graph_2,
+            edges,
+          )
+        True ->
+          loop(
+            [],
+            list.append(go_down_queue, [
+              node,
+              #(to_the_right, #(node.1.0 + 1, node.1.1)),
+            ]),
+            set.insert(checked_2, to_the_right),
+            dict.insert(graph_2, #(node.1.0 + 1, node.1.1), to_the_right),
             edges,
           )
       }
     }
-    Error(_j) -> {
-      // echo "where am i"
-      #(context.4, context.5)
-    }
-  }
-}
+    // phase 2: scan down the go_down_queue, making sure its BFS and not DFS order
+    Error(_) ->
+      case list.first(go_down_queue) {
+        Ok(node) -> {
+          let checked_2 = set.insert(checked, node.0)
+          let graph_2 = dict.insert(graph, node.1, node.0)
 
-pub fn unchecked_neighbours(
-  node: Int,
-  checked: set.Set(Int),
-  edges: dict.Dict(Int, List(Int)),
-) {
-  edges
-  |> dict.get(node)
-  |> result.unwrap([])
-  |> list.filter(fn(new_node) { !set.contains(checked, new_node) })
+          let to_down =
+            edges
+            |> dict.get(node.0)
+            |> result.unwrap([])
+            |> list.filter(fn(next) {
+              !set.contains(checked_2, next)
+              && !list.any(go_down_queue, fn(elem) { elem.0 == next })
+            })
+            |> list.first
+
+          case to_down {
+            Ok(next) ->
+              loop(
+                go_right_queue,
+                list.append(list.drop(go_down_queue, 1), [
+                  #(next, #(node.1.0, node.1.1 + 1)),
+                ]),
+                checked_2,
+                graph_2,
+                edges,
+              )
+            Error(_) ->
+              loop(
+                go_right_queue,
+                list.drop(go_down_queue, 1),
+                checked_2,
+                graph_2,
+                edges,
+              )
+          }
+        }
+        Error(_) -> #(checked, graph)
+      }
+  }
 }
 
 fn update_position(
@@ -227,13 +198,13 @@ fn update_position(
 }
 
 pub fn pt_1(input: String) {
-  let #(blanket, size) = get_graph(input, 1)
+  let #(blanket, size) = get_graph(input)
   let assert Ok(out) = dict.get(blanket, #(size / 2, size / 2))
   out
 }
 
 pub fn pt_2(input: String) -> String {
-  let #(blanket, size) = get_graph(input, 2)
+  let #(blanket, size) = get_graph(input)
 
   let fixed_positions = case size {
     3 -> dict.from_list([#(1, #(11, 20)), #(2, #(10, 22)), #(3, #(12, 20))])
